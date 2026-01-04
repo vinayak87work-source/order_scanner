@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Order Booking Scanner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  padding: 10px;
+}
+input, button {
+  width: 100%;
+  padding: 10px;
+  margin: 6px 0;
+}
+#scanner {
+  width: 100%;
+  height: 300px;
+  border: 2px solid #333;
+  margin-top: 10px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+th, td {
+  border: 1px solid #aaa;
+  padding: 6px;
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Order Booking Scanner</h2>
+
+<input type="text" id="buyerName" placeholder="Enter Buyer Name" />
+
+<button onclick="startScanner()">Start Barcode Scan</button>
+
+<div id="scanner"></div>
+
+<table>
+<thead>
+<tr>
+<th>Sr No</th>
+<th>Barcode Code</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody id="dataTable"></tbody>
+</table>
+
+<button onclick="downloadExcel()">Download Excel</button>
+
+<script>
+let scanData = [];
+let count = 1;
+
+function startScanner() {
+  if (!document.getElementById("buyerName").value) {
+    alert("Please enter buyer name first");
+    return;
+  }
+
+  Quagga.init({
+    inputStream: {
+      name: "Live",
+      type: "LiveStream",
+      target: document.querySelector('#scanner'),
+      constraints: {
+        facingMode: "environment"
+      }
+    },
+    decoder: {
+      readers: [
+        "code_128_reader",
+        "ean_reader",
+        "ean_8_reader",
+        "upc_reader",
+        "code_39_reader"
+      ]
+    }
+  }, function(err) {
+    if (err) {
+      console.error(err);
+      alert("Camera blocked. Use HTTPS or localhost.");
+      return;
+    }
+    Quagga.start();
+  });
+
+  Quagga.onDetected(function(data) {
+    let code = data.codeResult.code;
+    let time = new Date().toLocaleTimeString();
+
+    scanData.push({
+      "Sr No": count,
+      "Barcode": code,
+      "Time": time
+    });
+
+    let row = `<tr>
+      <td>${count}</td>
+      <td>${code}</td>
+      <td>${time}</td>
+    </tr>`;
+    document.getElementById("dataTable").innerHTML += row;
+    count++;
+
+    Quagga.stop();
+  });
+}
+
+function downloadExcel() {
+  if (scanData.length === 0) {
+    alert("No data to download");
+    return;
+  }
+
+  let ws = XLSX.utils.json_to_sheet(scanData);
+  let wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Orders");
+
+  let buyer = document.getElementById("buyerName").value.replace(/\s+/g, "_");
+  let date = new Date().toISOString().split("T")[0];
+  let filename = buyer + "_" + date + ".xlsx";
+
+  XLSX.writeFile(wb, filename);
+}
+</script>
+
+</body>
+</html>
